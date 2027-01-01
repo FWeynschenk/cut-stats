@@ -1,0 +1,16 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "cut-stats",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "public" },
+  "d1_databases": [{ "binding": "DB", "database_name": "cut-stats", "jurisdiction": "eu","database_id": "4a240723-a2b3-4b6e-aff6-2146aee37a10" }],
+  "ratelimits": [
+    { "name": "SENDING", "namespace_id": "4101", "simple": { "limit": 20, "period": 60 } },
+    { "name": "LOOKING", "namespace_id": "4102", "simple": { "limit": 60, "period": 60 } }
+  ],
+  "triggers": { "crons": ["17 4 * * *"] },
+  // No logs: they would hold addresses of players.
+  "observability": { "enabled": false },
+  "vars": { "GAME": "https://flwe.nl" }
+}

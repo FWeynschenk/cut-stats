@@ -1,0 +1,11 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Cut: how runs go</title><link rel="stylesheet" href="style.css"></head><body>
+<form id="door"><h1>How runs of Cut go</h1><label>Password <input id="word" type="password" autocomplete="current-password" required></label><label class="tick"><input id="keep" type="checkbox"> Stay signed in on this device</label><button>Open</button><p id="no" role="alert"></p></form>
+<main id="page" hidden><header><h1>How runs of Cut go</h1><div id="filters"></div><p id="note"></p></header>
+<section id="tiles" aria-label="In short"></section>
+<section><h2>Where runs end</h2><p class="sub">Of all runs that reached a place, how many were lost there. Long bars are the hard places.</p><div id="places"></div></section>
+<div class="two"><section><h2>What breaks wings</h2><p class="sub">Share of all wings lost.</p><div id="hits"></div></section>
+<section><h2>Which glass is chosen</h2><p class="sub">How often a piece was taken when it was offered. With three to choose from, 33% is chance.</p><div id="glass"></div></section></div>
+<section><h2>Runs per day</h2><div id="days"></div></section>
+<section><h2>How smoothly it runs</h2><div id="smooth"></div></section>
+<section><h2>Latest runs</h2><p class="sub">One line is one run. Nothing tells which runs are from the same player.</p><div id="latest"></div></section></main>
+<div id="tip" hidden></div><script type="module" src="app.js"></script></body></html>

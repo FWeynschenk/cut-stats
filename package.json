@@ -1,0 +1,9 @@
+{
+  "name": "cut-stats",
+  "private": true,
+  "type": "module",
+  "description": "Receives anonymous reports of how runs of Cut go, and shows them.",
+  "scripts": { "dev": "wrangler dev", "deploy": "wrangler deploy" },
+  "devDependencies": { "wrangler": "^4.177.0" },
+  "cloudflare": { "bindings": { "PASSWORD": { "description": "The password for your page with charts. Choose a long one, at least 12 characters." } } }
+}

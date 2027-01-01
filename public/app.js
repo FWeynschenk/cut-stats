@@ -1,0 +1,49 @@
+const $ = id => document.getElementById(id), el = (tag, cls, ...kids) => { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...kids.map(k => k instanceof Node ? k : String(k))); return e; };
+const LAMPS = { lily: 'Water lilies', poppy: 'Summer', web: 'Autumn', owl: 'Winter', dawn: 'Dawn' }, WHO = { needle: 'Needle', hornet: 'Hornet', queen: 'Spider (boss)', carp: 'Carp (boss)', mantis: 'Mantis (boss)', owl: 'Owl', bell: 'Bell (boss)', fingers: 'Fingers', hopper: 'Grasshopper', dropper: 'Hanging spider', white: 'White moth', other: 'Something else' };
+const cap = s => s[0].toUpperCase() + s.slice(1), who = k => WHO[k] || cap(k), lampOf = p => p.replace(/[0-9!]$/, ''), placeName = p => p.endsWith('!') ? 'Boss' : lampOf(p) === 'dawn' ? 'Start' : 'Wave ' + p.slice(-1), full = p => p ? `${LAMPS[lampOf(p)]}, ${placeName(p).toLowerCase()}` : 'before the first wave';
+const mid = (a, q = .5) => { if (!a.length) return 0; const s = [...a].sort((x, y) => x - y); return s[Math.min(s.length - 1, Math.floor(s.length * q))]; }, pct = (a, b) => b ? Math.round(a / b * 100) + '%' : '–', time = s => s < 60 ? Math.round(s) + ' s' : `${Math.floor(s / 60)} min ${Math.round(s % 60)} s`.replace(' 60 s', ' 59 s'), count = a => { const m = new Map(); for (const x of a) m.set(x, (m.get(x) || 0) + 1); return m; };
+const FEW = 10; let all = [], word = '', more = false;
+const F = { days: '30', from: 'house', night: '', easy: '', by: '' };
+const FILTERS = [['days', 'Period', [['7', 'Last 7 days'], ['30', 'Last 30 days'], ['90', 'Last 90 days'], ['365', 'Last year']]], ['from', 'Started', [['house', 'At the house'], ['jump', 'At a later lamp'], ['', 'Anywhere']]], ['night', 'Night', [['', 'All nights'], ['1', 'Night 1'], ['2', 'Night 2 and later']]], ['easy', 'Gentle nights', [['', 'On and off'], ['0', 'Off'], ['1', 'On']]], ['by', 'Plays with', [['', 'Anything'], ['mouse', 'Mouse'], ['touch', 'Touch'], ['pad', 'Gamepad']]]];
+$('filters').append(...FILTERS.map(([k, name, opts]) => { const s = el('select'); s.append(...opts.map(([v, t]) => { const o = el('option', '', t); o.value = v; return o; })); s.value = F[k]; s.onchange = async () => { F[k] = s.value; if (k === 'days') await load(); draw(); }; return el('label', '', name, s); }));
+const since = n => new Date(Date.now() - (n - 1) * 864e5).toISOString().slice(0, 10);
+
+async function load() {
+  const runs = []; let after = ''; more = false;
+  do { const r = await fetch(`runs?from=${since(+F.days)}&after=${after}`, { headers: { authorization: 'Bearer ' + word } }); if (!r.ok) throw new Error(await r.text() || 'That did not work.'); const j = await r.json(); runs.push(...j.runs); after = j.after; } while (after && runs.length < 20000);
+  more = !!after; all = runs;
+}
+const table = (heads, rows) => { const t = el('table'), h = el('tr'); h.append(...heads.map(([x, c]) => { const e = el('th', c || '', x); e.scope = 'col'; return e; })); const b = el('tbody'); b.append(...rows); t.append(el('thead', '', h), b); return t; };
+const row = (cls, ...cells) => { const r = el('tr', cls); r.append(...cells.map(c => Array.isArray(c) ? el('td', c[1], c[0]) : el('td', '', c))); return r; }, bar = (part, top) => { const i = el('i'); i.style.width = Math.min(100, top ? part / top * 100 : 0) + '%'; return [el('div', 'bar', i), 'wide']; }, none = () => el('p', 'sub', 'Nothing yet.');
+
+function draw() {
+  const R = all.filter(r => (F.from === '' || (r.from === 'house') === (F.from === 'house')) && (!F.night || (F.night === '1' ? r.night === 1 : r.night > 1)) && (F.easy === '' || r.easy === +F.easy) && (!F.by || r.by === F.by)), lost = R.filter(r => r.end === 'lost');
+  $('note').textContent = (more ? 'These are the newest 20,000 runs. ' : '') + (R.length < 30 ? `Only ${R.length} ${R.length === 1 ? 'run' : 'runs'}: read this as examples, not as percentages.` : '');
+  const cuts = R.reduce((a, r) => a + r.cuts, 0), miss = R.reduce((a, r) => a + r.miss, 0), lostBefore = R.filter(r => r.gap >= 0).length;
+  const tile = (v, t) => el('div', '', el('b', '', v), el('span', '', t)); $('tiles').replaceChildren(tile(R.length, 'runs'), tile(pct(R.filter(r => r.end === 'won').length, R.length), 'won'), tile(pct(R.filter(r => r.end === 'left').length, R.length), 'stopped by leaving'), tile(time(mid(R.map(r => r.t))), 'of playing in a typical run'), tile(pct(Math.min(lostBefore, lost.length), lost.length), 'started again after losing'), tile(pct(miss, cuts), 'of cuts missed'), tile(pct(R.filter(r => r.dry).length, R.length), 'of runs ran out of cuts'));
+  // places
+  const at = new Map(); for (const r of R) { const seen = new Map(); for (const [p, t, h] of r.seg) { const o = seen.get(p) || [0, 0]; o[0] += t; o[1] += h; seen.set(p, o); } for (const [p, [t, h]] of seen) { const o = at.get(p) || { n: 0, lost: 0, left: 0, t: [], h: 0 }; o.n++; o.h += h; if (r.at === p && r.end === 'lost') o.lost++; else if (r.at === p && r.end !== 'won') o.left++; else o.t.push(t); at.set(p, o); } }
+  const rows = []; for (const l in LAMPS) { const ps = [...at.keys()].filter(p => lampOf(p) === l).sort((a, b) => a.endsWith('!') - b.endsWith('!') || (a < b ? -1 : 1)); if (!ps.length) continue; const g = row('group', LAMPS[l]); g.firstChild.colSpan = 7; rows.push(g); for (const p of ps) { const o = at.get(p); rows.push(row(o.n < FEW ? 'few' : '', placeName(p), [o.n, 'n'], bar(o.lost, o.n), [pct(o.lost, o.n), 'n'], [pct(o.left, o.n), 'n'], [o.t.length ? time(mid(o.t)) : '–', 'n'], [(o.h / o.n).toFixed(1), 'n'])); } }
+  $('places').replaceChildren(rows.length ? table([['Place'], ['Runs', 'n'], ['Lost here'], ['', 'n'], ['Stopped here', 'n'], ['Time to clear', 'n'], ['Wings lost', 'n']], rows) : none());
+  if ([...at.values()].some(o => o.n < FEW)) $('places').append(el('p', 'sub', `Grey: fewer than ${FEW} runs got here, so the percentages say little.`));
+  // hits
+  const hits = [...count(R.flatMap(r => r.hit.map(h => h[1])))].sort((a, b) => b[1] - a[1]), total = hits.reduce((a, h) => a + h[1], 0), top = hits[0]?.[1];
+  $('hits').replaceChildren(total ? table([['By'], ['Share of wings lost'], ['', 'n'], ['Wings', 'n']], hits.map(([k, n]) => row('', who(k), bar(n, top), [pct(n, total), 'n'], [n, 'n']))) : none());
+  // glass
+  const off = count(R.flatMap(r => r.pick.flatMap(p => p.slice(0, -1)))), took = count(R.flatMap(r => r.pick.map(p => p.at(-1)))), gl = [...off].map(([k, n]) => [k, n, took.get(k) || 0]).sort((a, b) => b[2] / b[1] - a[2] / a[1] || b[1] - a[1]);
+  $('glass').replaceChildren(gl.length ? table([['Glass'], ['Taken when offered'], ['', 'n'], ['Offered', 'n']], gl.map(([k, n, t]) => row(n < FEW ? 'few' : '', cap(k), bar(t, n), [pct(t, n), 'n'], [n, 'n']))) : none());
+  days(R);
+  const by = [['mouse', 'Mouse'], ['touch', 'Touch'], ['pad', 'Gamepad']].map(([k, n]) => [n, R.filter(r => r.by === k && r.fps)]).filter(x => x[1].length);
+  $('smooth').replaceChildren(by.length ? table([['Plays with'], ['Runs', 'n'], ['Typical frames per second', 'n'], ['Slowest tenth of runs', 'n'], ['Sharpness turned down', 'n']], by.map(([n, a]) => row(a.length < FEW ? 'few' : '', n, [a.length, 'n'], [mid(a.map(r => r.fps)), 'n'], [mid(a.map(r => r.fps), .1), 'n'], [pct(a.filter(r => r.sharp > 0).length, a.length), 'n']))) : none());
+  const END = { lost: 'Lost', won: 'Won', left: 'Left', again: 'Restarted' };
+  $('latest').replaceChildren(R.length ? table([['Day'], ['Night', 'n'], ['End'], ['Where'], ['Played', 'n'], ['Hit by'], ['Glass chosen']], R.slice(0, 40).map(r => row('', r.day, [r.night + (r.easy ? ' gentle' : ''), 'n'], END[r.end], r.end === 'won' ? '' : full(r.at), [time(r.t), 'n'], [[...count(r.hit.map(h => h[1]))].map(([k, n]) => who(k) + (n > 1 ? ` ×${n}` : '')).join(', '), 'wrap'], [r.pick.map(p => cap(p.at(-1))).join(', '), 'wrap']))) : none());
+}
+function days(R) {
+  const n = Math.min(+F.days, 90), list = [...Array(n)].map((_, i) => since(n - i)), c = count(R.map(r => r.day)), max = Math.max(1, ...list.map(d => c.get(d) || 0)), W = 1000, H = 150, w = (W - 40) / n, S = (t, a, x) => { const e = document.createElementNS('http://www.w3.org/2000/svg', t); for (const k in a) e.setAttribute(k, a[k]); if (x !== undefined) e.textContent = x; return e; };
+  const svg = S('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': `Runs per day, at most ${max}` }); svg.append(S('line', { x1: 40, x2: W, y1: H - 22, y2: H - 22 }), S('line', { x1: 40, x2: W, y1: 12, y2: 12 }), S('text', { x: 32, y: 16, 'text-anchor': 'end' }, max), S('text', { x: 32, y: H - 18, 'text-anchor': 'end' }, 0), S('text', { x: 40, y: H - 5 }, list[0]), S('text', { x: W, y: H - 5, 'text-anchor': 'end' }, list[n - 1]));
+  list.forEach((d, i) => { const v = c.get(d) || 0, h = (H - 34) * v / max, x = 40 + i * w; if (v) svg.append(S('rect', { class: 'b', x: x + 1, y: H - 22 - h, width: Math.max(1.5, Math.min(w - 2, 26)), height: h, rx: Math.min(3, h / 2) })); const t = S('rect', { class: 'h', x, y: 0, width: w, height: H - 22 }); t.onpointermove = e => { $('tip').hidden = false; $('tip').textContent = `${d}: ${v} ${v === 1 ? 'run' : 'runs'}`; $('tip').style.left = Math.min(innerWidth - 150, e.clientX + 12) + 'px'; $('tip').style.top = e.clientY - 34 + 'px'; }; t.onpointerleave = () => $('tip').hidden = true; svg.append(t); });
+  $('days').replaceChildren(svg);
+}
+const keep = { get: () => { try { return localStorage.getItem('word') || ''; } catch { return ''; } }, set: v => { try { v ? localStorage.setItem('word', v) : localStorage.removeItem('word'); } catch { /* type it again next time */ } } };
+async function open(w, stay) { word = w; $('no').textContent = ''; try { await load(); } catch (e) { $('no').textContent = e.message; keep.set(''); return; } if (stay) keep.set(w); $('door').hidden = true; $('page').hidden = false; draw(); }
+$('door').onsubmit = e => { e.preventDefault(); open($('word').value, $('keep').checked); }; if (keep.get()) open(keep.get(), true);
